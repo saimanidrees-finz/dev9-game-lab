@@ -1,0 +1,33 @@
+rules_version = '2';
+// dev9 Game Lab access rules. Paste into Firebase console → Firestore Database → Rules → Publish.
+// Put the same owner emails here as in js/config.js (lowercase).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function email() { return request.auth.token.email.lower(); }
+    function isOwner() { return signedIn() && email() in ['you@example.com']; }
+    function memberDoc() { return /databases/$(database)/documents/members/$(email()); }
+    function isMember() { return isOwner() || (signedIn() && exists(memberDoc())); }
+    function isAdmin() { return isOwner() || (signedIn() && exists(memberDoc()) && get(memberDoc()).data.role == 'admin'); }
+
+    match /members/{id} {
+      allow read: if isMember() || (signedIn() && id == email());
+      allow write: if isAdmin();
+    }
+    match /games/{game} {
+      allow read, create, update: if isMember();
+      allow delete: if isAdmin();
+      match /reports/{report} {
+        allow read, create: if isMember();
+        allow update, delete: if isAdmin();
+      }
+    }
+    match /snaps/{game} {
+      allow read, write: if isMember();
+    }
+    match /settings/{doc} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+  }
+}

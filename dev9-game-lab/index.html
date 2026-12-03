@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>dev9 Game Lab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2300463c'/%3E%3Cpath d='M7 22l6-7 5 4 7-10' stroke='%23e6f5c8' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="head band"><div class="wrap">
+  <nav class="rail" id="rail"><span class="brand">dev9 Game Lab</span></nav>
+  <div id="heroBox">
+    <div class="hero">
+      <div><h1 id="gName">Game analytics, read by Claude</h1>
+        <div class="meta" id="gMeta"></div>
+        <div class="verdict" id="verdict"></div></div>
+      <div class="actions hide" id="actions">
+        <select id="days" aria-label="Days of data"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option><option value="59">Last 59 days</option></select>
+        <button class="btn" id="bFetch">Fetch data</button>
+        <button class="btn go" id="bAnalyze">Analyze with Claude</button>
+        <a class="btn" id="bEdit" href="#edit">Game settings</a>
+      </div>
+    </div>
+    <div class="status" id="status" role="status"></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</div></header>
+
+<main class="band"><div class="wrap">
+
+  <section id="vSignin" class="view hide">
+    <h2>Sign in to see your team’s games</h2>
+    <p class="sub">Use the Google account that has access to your Firebase projects.</p>
+    <button class="btn go" id="bSignin">Sign in with Google</button>
+    <p class="err" id="signinErr"></p>
+  </section>
+
+  <section id="vNoAccess" class="view hide">
+    <h2>You’re not on the team yet</h2>
+    <p class="sub" id="noAccessText"></p>
+    <button class="btn" data-act="signout">Use another account</button>
+  </section>
+
+  <section id="vSetup" class="view hide">
+    <h2 id="setupTitle">Add a game</h2>
+    <p class="sub">Link the game’s Firebase project to BigQuery first (Firebase → Project settings → Integrations → BigQuery → Google Analytics). Then point the dashboard at the export.</p>
+    <form class="setup" id="setup">
+      <label>Game name<input id="fName" required maxlength="60" placeholder="Cooking Expert"></label>
+      <label>Firebase / Google Cloud project ID<input id="fProject" required placeholder="fir-sim-cookingexpert" autocomplete="off"></label>
+      <label>Analytics dataset <small>Usually analytics_ followed by numbers.</small>
+        <div class="row"><input id="fDataset" required placeholder="analytics_559273174" autocomplete="off"><button type="button" class="btn" id="bFind">Find</button></div>
+        <div class="picks" id="dsPicks"></div></label>
+      <label>Crashlytics table (optional) <small>dataset.table from the Crashlytics export, e.g. firebase_crashlytics.com_studio_game_ANDROID</small>
+        <div class="row"><input id="fCrash" placeholder="firebase_crashlytics.com_studio_game_ANDROID" autocomplete="off"><button type="button" class="btn" id="bFindCrash">Find</button></div>
+        <div class="picks" id="crPicks"></div></label>
+      <label>Notes for Claude <small>What your custom events mean, e.g. “DayNSuccess = player cleared restaurant day N”.</small><textarea id="fNotes" rows="4" maxlength="3000"></textarea></label>
+      <p class="err" id="setupErr"></p>
+      <div class="row"><button class="btn go" type="submit">Save game</button><a class="btn" href="#" id="bCancel">Cancel</a><button class="btn danger" type="button" id="bDelete">Delete game</button></div>
+    </form>
+  </section>
+
+  <section id="vTeam" class="view hide">
+    <h2>Team</h2>
+    <p class="sub">Everyone here can open the dashboard. Admins can add people, change games and share data access.</p>
+    <form class="setup" id="addMember">
+      <label>Email<input id="mEmail" type="email" required placeholder="teammate@studio.com" autocomplete="off"></label>
+      <label>Role<select id="mRole"><option value="member">Member: view, fetch, analyze, add games</option><option value="admin">Admin: also manages the team</option></select></label>
+      <fieldset class="box"><legend>Also give them BigQuery read access to</legend><div id="mProjects" class="checks2"></div>
+        <small class="sub">You must be an owner of these Google Cloud projects. Without this, they can open the dashboard but can’t fetch data.</small></fieldset>
+      <p class="err" id="teamErr"></p>
+      <div class="row"><button class="btn go" type="submit">Add to team</button></div>
+    </form>
+    <div class="scroll" style="margin-top:24px"><table><thead><tr><th>Email</th><th>Role</th><th>Added by</th><th></th></tr></thead><tbody id="members"></tbody></table></div>
+    <p class="sub" style="margin-top:16px">New people also have to be allowed to use your Google sign-in screen while it is in testing: Google Cloud console → APIs &amp; Services → OAuth consent screen → Test users. See README step 3.</p>
+  </section>
+
+  <section id="vSettings" class="view hide">
+    <h2>Settings</h2>
+    <form class="setup" id="settingsForm">
+      <label>Claude API key <small>From console.anthropic.com → API keys. Saved only in this browser.</small><input id="sKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+      <label>Claude model<select id="sModel"></select></label>
+      <p class="sub" id="teamKeyNote"></p>
+      <div class="row"><button class="btn go" type="submit">Save</button><button class="btn admin-only" type="button" id="bTeamKey">Share this key with the team</button><button class="btn" type="button" data-act="signout">Sign out</button></div>
+      <p class="sub" id="settingsMsg"></p>
+    </form>
+  </section>
+
+  <div id="vGame" class="view hide">
+    <section class="card first">
+      <h2>Players per day</h2><p class="sub" id="chartSub"></p>
+      <div class="fig"><svg id="chart" role="img" aria-label="Daily active players, installs and uninstalls"></svg></div>
+      <div class="legend"><span><i style="background:var(--deep)"></i>Daily players</span><span><i style="background:#9fd36a"></i>New installs</span><span><i style="background:var(--coral)"></i>Uninstalls</span></div>
+    </section>
+    <section class="card"><h2>Builds</h2><p class="sub">Retention, uninstalls, play time and ads are measured on the players who installed on each build. Builds with under 100 installs are marked small: their numbers move a lot.</p>
+      <div class="scroll" id="builds"></div></section>
+    <section class="card"><h2>What changed in the newest build</h2>
+      <div class="row center"><label class="inline">Build<select id="vA"></select></label><label class="inline">compared with<select id="vB"></select></label><button class="btn" id="bCompare">Compare</button></div>
+      <p class="sub" id="shiftSub"></p><div class="scroll" id="shifts"></div></section>
+    <div class="grid2">
+      <section class="card"><h2>Data health</h2><p class="sub">Problems in how the game sends events.</p><ul class="checks" id="health"></ul></section>
+      <section class="card"><h2>Crashes</h2><div id="crashes"></div></section>
+    </div>
+    <section class="card"><div class="row between"><h2>Claude’s report</h2>
+      <div class="row"><select id="repPick" aria-label="Saved reports"></select><button class="btn" id="bCopy">Copy report</button></div></div>
+      <div id="report"></div></section>
+    <section class="card"><h2>Ask about this game</h2><p class="sub">Claude can run its own read-only queries on the export to answer.</p>
+      <div class="chat" id="chat"></div><div class="sugg" id="sugg"></div>
+      <form class="ask" id="askForm"><textarea id="q" placeholder="Why are players quitting on day 3?" aria-label="Question"></textarea><button class="btn go" type="submit" id="bAsk">Ask</button></form>
+    </section>
+  </div>
+</div></main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
